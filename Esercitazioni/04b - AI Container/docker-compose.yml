@@ -1,0 +1,42 @@
+services:
+  ollama-qwen:
+    image: ollama/ollama:latest
+    volumes:
+      - qwen-data:/root/.ollama
+    mem_limit: 3g
+    networks: 
+      - ai-net
+
+  ollama-gemma:
+    image: ollama/ollama:latest
+    volumes:
+      - gemma-data:/root/.ollama
+    mem_limit: 2g
+    networks: 
+      - ai-net
+
+  backend:
+    build: ./backend
+    environment:
+      MODELS: ${QWEN_MODEL:-qwen3:1.7b}=http://ollama-qwen:11434,${GEMMA_MODEL:-gemma3:1b}=http://ollama-gemma:11434
+    depends_on:
+      - ollama-qwen
+      - ollama-gemma
+    networks: 
+      - ai-net
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks: 
+      - ai-net
+
+volumes:
+  qwen-data:
+  gemma-data:
+
+networks:
+  ai-net:

@@ -1,0 +1,12 @@
+{
+  "name": "ai-chat-backend",
+  "version": "1.0.0",
+  "description": "Backend Express che inoltra le richieste di chat ai container Ollama",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

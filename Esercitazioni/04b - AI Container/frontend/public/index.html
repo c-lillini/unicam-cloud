@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Container - Chat</title>
+  <style>
+    :root {
+      --bg: #f4f5fb;
+      --bg-grad-1: rgba(99, 102, 241, .18);
+      --bg-grad-2: rgba(236, 72, 153, .12);
+      --surface: rgba(255, 255, 255, .78);
+      --surface-solid: #ffffff;
+      --border: rgba(15, 23, 42, .08);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #6366f1;
+      --accent-2: #a855f7;
+      --user-bubble: linear-gradient(135deg, #6366f1, #8b5cf6);
+      --assistant-bubble: #ffffff;
+      --error-bg: #fef2f2;
+      --error-text: #b91c1c;
+      --error-border: #fecaca;
+      --shadow: 0 10px 30px -12px rgba(15, 23, 42, .25);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d17;
+        --bg-grad-1: rgba(99, 102, 241, .22);
+        --bg-grad-2: rgba(168, 85, 247, .14);
+        --surface: rgba(22, 25, 41, .78);
+        --surface-solid: #161929;
+        --border: rgba(255, 255, 255, .08);
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --assistant-bubble: #1e2235;
+        --error-bg: rgba(185, 28, 28, .15);
+        --error-text: #fca5a5;
+        --error-border: rgba(248, 113, 113, .3);
+        --shadow: 0 10px 30px -12px rgba(0, 0, 0, .6);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(60rem 40rem at 0% 0%, var(--bg-grad-1), transparent 60%),
+        radial-gradient(50rem 40rem at 100% 100%, var(--bg-grad-2), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 820px;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: .75rem 1rem;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .brand { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+    .logo {
+      flex: none;
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      display: grid; place-items: center;
+      background: var(--user-bubble);
+      color: #fff;
+      box-shadow: 0 6px 16px -6px var(--accent);
+    }
+    .brand h1 { font-size: 1.05rem; margin: 0; line-height: 1.2; }
+    .brand p { font-size: .8rem; margin: 0; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: .5rem; }
+
+    .select-wrap { position: relative; }
+    .select-wrap::before {
+      content: "";
+      position: absolute; left: .75rem; top: 50%;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, .2);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    select {
+      appearance: none;
+      font: inherit; font-size: .85rem; font-weight: 500;
+      color: var(--text);
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .5rem 2rem .5rem 1.6rem;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right .75rem center;
+    }
+    select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .icon-btn {
+      display: grid; place-items: center;
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color .15s, transform .15s;
+    }
+    .icon-btn:hover { color: var(--accent); transform: rotate(-20deg); }
+
+    /* Chat log */
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: .5rem .25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      scroll-behavior: smooth;
+    }
+    #log::-webkit-scrollbar { width: 8px; }
+    #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+
+    .row { display: flex; gap: .6rem; align-items: flex-end; animation: pop .25s ease-out; }
+    .row.user { flex-direction: row-reverse; }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    .avatar {
+      flex: none;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: grid; place-items: center;
+      font-size: .75rem; font-weight: 700;
+      color: #fff;
+    }
+    .row.user .avatar { background: #0ea5e9; }
+    .row.assistant .avatar { background: var(--user-bubble); }
+    .row.error .avatar { background: #ef4444; }
+
+    .msg {
+      max-width: min(75%, 600px);
+      padding: .7rem 1rem;
+      border-radius: 18px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      box-shadow: var(--shadow);
+    }
+    .user .msg { background: var(--user-bubble); color: #fff; border-bottom-right-radius: 6px; }
+    .assistant .msg { background: var(--assistant-bubble); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+    .error .msg { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); border-bottom-left-radius: 6px; }
+    .meta {
+      display: inline-flex; align-items: center; gap: .35rem;
+      margin-top: .5rem;
+      font-size: .72rem;
+      color: var(--muted);
+      white-space: normal;
+    }
+    .meta::before { content: "⏱"; }
+
+    /* Indicatore di scrittura */
+    .typing { display: inline-flex; gap: 4px; padding: .3rem 0; }
+    .typing span {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--muted);
+      animation: blink 1.2s infinite ease-in-out;
+    }
+    .typing span:nth-child(2) { animation-delay: .15s; }
+    .typing span:nth-child(3) { animation-delay: .3s; }
+    @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+    /* Schermata iniziale */
+    .empty {
+      margin: auto;
+      text-align: center;
+      max-width: 480px;
+      padding: 1rem;
+      animation: pop .4s ease-out;
+    }
+    .empty .logo { width: 64px; height: 64px; border-radius: 20px; margin: 0 auto 1rem; }
+    .empty h2 {
+      margin: 0 0 .4rem;
+      font-size: 1.6rem;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; background-clip: text;
+      color: transparent;
+    }
+    .empty p { margin: 0 0 1.25rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+    .chip {
+      font: inherit; font-size: .85rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .5rem .9rem;
+      cursor: pointer;
+      transition: border-color .15s, transform .15s;
+    }
+    .chip:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    /* Composer */
+    form {
+      display: flex;
+      align-items: flex-end;
+      gap: .5rem;
+      padding: .5rem .5rem .5rem 1rem;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      transition: border-color .15s;
+    }
+    form:focus-within { border-color: var(--accent); }
+    textarea {
+      flex: 1;
+      resize: none;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      line-height: 1.5;
+      padding: .5rem 0;
+      max-height: 160px;
+    }
+    textarea:focus-visible { outline: none; }
+    textarea::placeholder { color: var(--muted); }
+    #send {
+      flex: none;
+      width: 42px; height: 42px;
+      border: 0;
+      border-radius: 50%;
+      display: grid; place-items: center;
+      color: #fff;
+      background: var(--user-bubble);
+      cursor: pointer;
+      box-shadow: 0 6px 16px -6px var(--accent);
+      transition: transform .15s, opacity .15s;
+    }
+    #send:hover:not(:disabled) { transform: scale(1.07); }
+    #send:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .hint { text-align: center; font-size: .72rem; color: var(--muted); margin-top: -.5rem; }
+
+    @media (max-width: 560px) {
+      .app { padding: .5rem; gap: .5rem; }
+      .brand p, .hint { display: none; }
+      .msg { max-width: 85%; }
+      .avatar { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+        </div>
+        <div>
+          <h1>AI Container</h1>
+          <p>Modelli piccoli in locale con Docker + Ollama</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="select-wrap">
+          <select id="model" aria-label="Modello">
+            <option value="qwen3:1.7b">qwen3:1.7b</option>
+            <option value="gemma3:1b">gemma3:1b</option>
+          </select>
+        </div>
+        <button type="button" class="icon-btn" id="reset" title="Nuova conversazione" aria-label="Nuova conversazione">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="log" aria-live="polite"></main>
+
+    <form id="form">
+      <textarea id="text" rows="1" maxlength="2000" placeholder="Scrivi un messaggio..." autocomplete="off" required></textarea>
+      <button type="submit" id="send" aria-label="Invia">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+      </button>
+    </form>
+    <div class="hint">Invio per inviare · Shift+Invio per andare a capo</div>
+  </div>
+
+  <template id="empty-tpl">
+    <div class="empty">
+      <div class="logo" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg>
+      </div>
+      <h2>Ciao! Come posso aiutarti?</h2>
+      <p>Scegli un modello in alto e inizia a chattare, oppure prova uno di questi spunti.</p>
+      <div class="chips">
+        <button type="button" class="chip">Spiegami cos'è un container Docker</button>
+        <button type="button" class="chip">Differenza tra immagine e container</button>
+        <button type="button" class="chip">Scrivi una poesia breve sul cloud</button>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    const log = document.getElementById('log');
+    const form = document.getElementById('form');
+    const text = document.getElementById('text');
+    const send = document.getElementById('send');
+    const modelSelect = document.getElementById('model');
+    const resetBtn = document.getElementById('reset');
+    const emptyTpl = document.getElementById('empty-tpl');
+    let history = [];
+
+    const AVATAR = { user: 'Tu', assistant: 'AI', error: '!' };
+
+    function showEmpty() {
+      log.innerHTML = '';
+      const node = emptyTpl.content.cloneNode(true);
+      node.querySelectorAll('.chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          text.value = chip.textContent;
+          form.requestSubmit();
+        });
+      });
+      log.appendChild(node);
+    }
+
+    function add(cls, content, meta) {
+      const empty = log.querySelector('.empty');
+      if (empty) empty.remove();
+
+      const row = document.createElement('div');
+      row.className = 'row ' + cls;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = AVATAR[cls];
+
+      const div = document.createElement('div');
+      div.className = 'msg';
+      if (content instanceof Node) div.appendChild(content);
+      else div.textContent = content;
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'meta';
+        m.textContent = meta;
+        div.appendChild(document.createElement('br'));
+        div.appendChild(m);
+      }
+
+      row.append(avatar, div);
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+      return row;
+    }
+
+    function typingIndicator() {
+      const t = document.createElement('div');
+      t.className = 'typing';
+      t.setAttribute('aria-label', 'Sto pensando');
+      t.innerHTML = '<span></span><span></span><span></span>';
+      return t;
+    }
+
+    function autosize() {
+      text.style.height = 'auto';
+      text.style.height = Math.min(text.scrollHeight, 160) + 'px';
+    }
+
+    function reset() { history = []; showEmpty(); text.focus(); }
+
+    // Cambiando modello si riparte da una conversazione vuota
+    modelSelect.addEventListener('change', reset);
+    resetBtn.addEventListener('click', reset);
+
+    text.addEventListener('input', autosize);
+    text.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (!send.disabled) form.requestSubmit();
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const content = text.value.trim();
+      if (!content || send.disabled) return;
+      text.value = '';
+      autosize();
+      add('user', content);
+      history.push({ role: 'user', content });
+
+      send.disabled = true;
+      const waiting = add('assistant', typingIndicator());
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: modelSelect.value, messages: history }),
+        });
+        const data = await res.json();
+        waiting.remove();
+        if (!res.ok) {
+          history.pop();
+          add('error', data.error || 'Errore sconosciuto');
+        } else {
+          history.push({ role: 'assistant', content: data.reply });
+          add('assistant', data.reply, `${data.model} · ${(data.elapsedMs / 1000).toFixed(1)} s`);
+        }
+      } catch (err) {
+        waiting.remove();
+        history.pop();
+        add('error', 'Impossibile contattare il server');
+      } finally {
+        send.disabled = false;
+        text.focus();
+      }
+    });
+
+    showEmpty();
+    text.focus();
+  </script>
+</body>
+</html>
